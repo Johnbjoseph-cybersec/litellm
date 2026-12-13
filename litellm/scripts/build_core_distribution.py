@@ -1,4 +1,4 @@
-"""Build standalone core or gateway distributions from shared repository sources."""
+"""Build standalone core, gateway, or runtime distributions from shared repository sources."""
 
 import argparse
 import shutil
@@ -26,14 +26,18 @@ IN_TREE_RUST_PATH: Final = "../../rust/"
 
 class BuildOptions(argparse.Namespace):
     package: str
-    out_dir: Path
+    out_dir: Path | None
     sdist_only: bool
 
 
 def stage_core_distribution(source: Path, destination: Path, *, package: str = "litellm-core") -> None:
-    version: Final = subprocess.run(
-        ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    version: Final = (
+        None
+        if package == "litellm-runtime"
+        else subprocess.run(
+            ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
+        ).stdout.strip()
+    )
     ignored: Final = frozenset(
         source / name
         for name in subprocess.run(
@@ -60,15 +64,28 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
     def ignored_sources(directory: str, names: list[str]) -> set[str]:
         workspace_sources: Final = (
             {
-                "enterprise", "proxy-extras", "packaging", "rust", "cli", "scripts", "runtime",
-                "schema.prisma", "ui", "vscode-extension", "deploy",
+                "enterprise",
+                "proxy-extras",
+                "packaging",
+                "rust",
+                "cli",
+                "scripts",
+                "runtime",
+                "schema.prisma",
+                "ui",
+                "vscode-extension",
+                "deploy",
             }
             if Path(directory) == source / "litellm"
             else set()
         )
-        return workspace_sources | {name for name in names if Path(directory) / name in ignored} | shutil.ignore_patterns(
-            "__pycache__", ".pytest_cache", ".ruff_cache", "target", ".git", "*.so", "*.pyd"
-        )(directory, names)
+        return (
+            workspace_sources
+            | {name for name in names if Path(directory) / name in ignored}
+            | shutil.ignore_patterns("__pycache__", ".pytest_cache", ".ruff_cache", "target", ".git", "*.so", "*.pyd")(
+                directory, names
+            )
+        )
 
     destination.mkdir(parents=True, exist_ok=True)
     for name, path in ((name, source / name) for name in SOURCES if package == "litellm-core" or name != "litellm"):
@@ -80,11 +97,17 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
             )
         else:
             shutil.copy2(path, destination / name)
-    template: Final = (source / "litellm" / "packaging" / package / "pyproject.toml").read_text()
-    if package == "litellm-proxy" and IN_TREE_RUST_PATH not in template:
+    package_dir: Final = source / "litellm" / "packaging" / package
+    template: Final = (package_dir / "pyproject.toml").read_text()
+    if package != "litellm-core" and IN_TREE_RUST_PATH not in template:
         raise SystemExit(f"packaging/{package}/pyproject.toml no longer points at {IN_TREE_RUST_PATH}")
     metadata: Final = template.replace(IN_TREE_RUST_PATH, "litellm/rust/")
     (destination / "pyproject.toml").write_text(metadata)
+    if version is None:
+        runtime: Final = destination / "litellm_runtime"
+        runtime.mkdir()
+        shutil.copy2(package_dir / "litellm_runtime/__init__.py", runtime)
+        return
     for name in PROXY_SOURCES if package == "litellm-proxy" else ():
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, destination / name)
@@ -106,13 +129,16 @@ def build_core_distribution(output: Path, *, sdist_only: bool = False, package: 
 
 def main() -> None:
     parser: Final = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--package", choices=("litellm-core", "litellm-proxy"), default="litellm-core")
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "dist/core")
+    parser.add_argument(
+        "--package", choices=("litellm-core", "litellm-proxy", "litellm-runtime"), default="litellm-core"
+    )
+    parser.add_argument("--out-dir", type=Path)
     parser.add_argument(
         "--sdist-only", action="store_true", help="Build only the source archive, without compiling a wheel"
     )
     args: Final = parser.parse_args(namespace=BuildOptions())
-    build_core_distribution(Path(args.out_dir), sdist_only=args.sdist_only, package=args.package)
+    output: Final = args.out_dir or ROOT / ("dist/runtime" if args.package == "litellm-runtime" else "dist/core")
+    build_core_distribution(output, sdist_only=args.sdist_only, package=args.package)
 
 
 if __name__ == "__main__":
