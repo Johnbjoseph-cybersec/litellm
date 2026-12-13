@@ -11,11 +11,10 @@ from typing import Final
 ROOT: Final = Path(__file__).resolve().parents[2]
 SOURCES: Final = (
     "litellm",
-    "litellm/rust",
-    "model_prices_and_context_window.json",
     "README.md",
     "LICENSE",
 )
+NATIVE_SOURCES: Final = ("litellm/rust", "model_prices_and_context_window.json", "LICENSE")
 PROXY_SOURCES: Final = (
     "litellm/proxy/auth/public_key.pem",
     "litellm/litellm_core_utils/tokenizers/anthropic_tokenizer.json",
@@ -38,6 +37,7 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
             ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
         ).stdout.strip()
     )
+    sources: Final = SOURCES if package == "litellm-core" else NATIVE_SOURCES
     ignored: Final = frozenset(
         source / name
         for name in subprocess.run(
@@ -51,7 +51,7 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
                 "--directory",
                 "-z",
                 "--",
-                *SOURCES,
+                *sources,
             ],
             cwd=source,
             check=True,
@@ -88,7 +88,8 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
         )
 
     destination.mkdir(parents=True, exist_ok=True)
-    for name, path in ((name, source / name) for name in SOURCES if package == "litellm-core" or name != "litellm"):
+    for name in sources:
+        path: Final = source / name
         if path.is_dir():
             shutil.copytree(
                 path,
