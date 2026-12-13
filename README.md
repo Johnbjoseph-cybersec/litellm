@@ -99,17 +99,18 @@ points, or bundled dashboard. Install one SDK distribution per environment becau
 `litellm` and `litellm-core` own overlapping Python files. Use `litellm` for the
 proxy, CLI, and optional extras
 
-Build and install core from this checkout while its release integration is pending:
+To build core from this checkout, use Git, `uv`, and a Rust toolchain.
+Install both wheels in a fresh environment.
 
 ```shell
+python litellm/scripts/build_core_distribution.py --package litellm-runtime
 python litellm/scripts/build_core_distribution.py --out-dir dist/core
-python -m pip install dist/core/litellm_core-*.whl
+python -m pip install dist/runtime/litellm_runtime-*.whl dist/core/litellm_core-*.whl
 ```
 
-The builder requires Git, `uv` and the Rust build toolchain. It reads the release version
-from the root `pyproject.toml`, leaves source files unchanged, and produces a wheel
-and a self-contained sdist in `dist/core`. Run installation in a fresh environment
-without `litellm`
+Both SDKs pin the same version of `litellm-runtime` as their own release.
+The runtime wheel contains the native extension. The SDK wheels are pure Python.
+For development, `uv sync` builds the local runtime automatically.
 
 ```python
 from litellm import completion

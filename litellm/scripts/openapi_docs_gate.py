@@ -148,7 +148,7 @@ def _install_base_native(worktree: Path, repo_root: Path, *, standalone: bool = 
             "--target",
             str(worktree.parent / "native-install"),
             *(
-                ["--config-setting", "maturin.build-args=--profile dev", str(worktree / RUNTIME_PROJECT)]
+                ["--config-setting", "maturin.build-args=--profile dev", str(worktree / RUNTIME_PROJECT), str(worktree)]
                 if standalone
                 else ["--editable", str(worktree)]
             ),

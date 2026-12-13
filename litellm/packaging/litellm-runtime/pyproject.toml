@@ -1,6 +1,6 @@
 [project]
 name = "litellm-runtime"
-version = "0.1.0"
+version = "1.115.0"
 description = "Native Python bindings for LiteLLM"
 requires-python = ">=3.10, <3.16"
 license = "MIT"
@@ -8,7 +8,8 @@ license-files = ["LICENSE"]
 
 [build-system]
 requires = ["maturin==1.15.0"]
-build-backend = "maturin"
+build-backend = "runtime_backend"
+backend-path = ["."]
 
 [tool.maturin]
 manifest-path = "../../rust/crates/python-bridge/Cargo.toml"
@@ -20,6 +21,7 @@ profile = "release"
 editable-profile = "dev"
 exclude = ["**/__pycache__/**", "**/*.pyc"]
 include = [
+    { path = "litellm/rust/crates/**/*", format = "sdist" },
     { path = "litellm/rust/rust-toolchain.toml", format = "sdist" },
     { path = "litellm/rust/.cargo/config.toml", format = "sdist" },
     { path = "model_prices_and_context_window.json", format = "sdist" },
@@ -28,6 +30,7 @@ include = [
 [tool.uv]
 cache-keys = [
     { file = "pyproject.toml" },
+    { file = "runtime_backend.py" },
     { env = "MATURIN_PEP517_ARGS" },
     { file = "../../rust/rust-toolchain.toml" },
     { file = "../../rust/.cargo/config.toml" },
@@ -35,13 +38,4 @@ cache-keys = [
     { file = "../../rust/Cargo.toml" },
     { file = "../../rust/crates/**/*" },
     { file = "../../../model_prices_and_context_window.json" },
-]
-
-[tool.commitizen]
-version = "0.1.0"
-version_files = [
-    "pyproject.toml:^version",
-    "../../../pyproject.toml:litellm-runtime==",
-    "../litellm-core/pyproject.toml:litellm-runtime==",
-    "../../rust_bridge/__init__.py:^_RUNTIME_VERSION",
 ]

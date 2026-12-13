@@ -5646,7 +5646,7 @@ requires-dist = [
 
 [[package]]
 name = "litellm-runtime"
-version = "0.1.0"
+version = "1.115.0"
 source = { editable = "litellm/packaging/litellm-runtime" }
 
 [[package]]

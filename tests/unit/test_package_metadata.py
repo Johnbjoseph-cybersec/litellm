@@ -83,6 +83,23 @@ def test_gateway_binary_package_ships_at_the_litellm_release_version() -> None:
     assert _locked_package("litellm-proxy")["version"] == PYPROJECT["project"]["version"]
 
 
+def test_native_runtime_ships_at_the_litellm_release_version() -> None:
+    manifest: Final = tomllib.loads((PROJECT_ROOT / "litellm/packaging/litellm-runtime/pyproject.toml").read_text())
+    version: Final = PYPROJECT["project"]["version"]
+    assert manifest["project"]["version"] == version
+    assert _locked_package("litellm-runtime")["version"] == version
+
+
+@pytest.mark.parametrize("manifest", ["pyproject.toml", "litellm/packaging/litellm-core/pyproject.toml"])
+def test_sdk_requires_its_own_runtime_release(manifest: str) -> None:
+    project: Final = tomllib.loads((PROJECT_ROOT / manifest).read_text())["project"]
+    requirements: Final = tuple(
+        req for req in map(Requirement, project["dependencies"]) if canonicalize_name(req.name) == "litellm-runtime"
+    )
+    assert project["version"] == PYPROJECT["project"]["version"]
+    assert requirements == (Requirement(f"litellm-runtime=={project['version']}"),)
+
+
 def test_every_declared_extra_is_locked_with_its_requirements() -> None:
     declared: Final = {
         canonicalize_name(extra): _requirement_names(requirements)

@@ -94,11 +94,15 @@ def check_import() -> str:
 
 
 def check_native_extension() -> str:
+    spec: Final = importlib.util.find_spec("litellm.rust_bridge._rust")
+    import litellm.rust_bridge._rust as bridge
     import litellm_runtime._rust as native
     from litellm.rust_bridge import _rust
 
     native_path: Final = Path(_rust.__file__).resolve()
-    _require(_rust is native, "the SDK and runtime loaded different native modules")
+    _require(native_path.is_relative_to(Path(sys.prefix).resolve()), "native module is outside the installed environment")
+    _require(bridge is _rust is native, "the SDK and runtime loaded different native modules")
+    _require(spec is not None and spec.origin == _rust.__file__, "discovery failed to find the installed native module")
     _require(any(str(native_path).endswith(suffix) for suffix in EXTENSION_SUFFIXES), "native module is not compiled")
     _require(_rust.trace_encode_error("ping") == b"\x12\x04ping", "native OTLP error encoding failed")
     return f"loaded and exercised {native_path}"
@@ -248,8 +252,8 @@ def check_bedrock_credential_resolution() -> str:
 
 CHECKS: tuple[tuple[str, Callable[[], str]], ...] = (
     ("environment is base-only", check_environment_is_base_only),
-    ("import litellm", check_import),
     ("native extension", check_native_extension),
+    ("import litellm", check_import),
     ("optional MCP installation guidance", check_mcp_install_guidance),
     ("chat completion", check_completion),
     ("chat completion with a function tool", check_completion_with_function_tool),

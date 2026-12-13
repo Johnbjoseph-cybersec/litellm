@@ -218,7 +218,7 @@ jobs:
       - run: python tests/unit/rust_bridge/native_route_wheel_test.py dist/*.whl
 
       - name: Run pytest tests/test_litellm_rust with the compiled extension
-        run: make test-rust-extension
+        run: make test-rust-extension RUNTIME_WHEEL="$(realpath dist/litellm_runtime-*.whl)"
 
       - run: >-
           uv build --package litellm-runtime --wheel --out-dir panic-dist
