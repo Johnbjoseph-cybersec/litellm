@@ -31,13 +31,9 @@ class BuildOptions(argparse.Namespace):
 
 
 def stage_core_distribution(source: Path, destination: Path, *, package: str = "litellm-core") -> None:
-    version: Final = (
-        None
-        if package == "litellm-runtime"
-        else subprocess.run(
-            ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
-        ).stdout.strip()
-    )
+    version: Final = subprocess.run(
+        ["uv", "version", "--short"], cwd=source, check=True, capture_output=True, text=True
+    ).stdout.strip()
     ignored: Final = frozenset(
         source / name
         for name in subprocess.run(
@@ -99,15 +95,10 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
             shutil.copy2(path, destination / name)
     package_dir: Final = source / "litellm" / "packaging" / package
     template: Final = (package_dir / "pyproject.toml").read_text()
-    if package != "litellm-core" and IN_TREE_RUST_PATH not in template:
+    if package == "litellm-proxy" and IN_TREE_RUST_PATH not in template:
         raise SystemExit(f"packaging/{package}/pyproject.toml no longer points at {IN_TREE_RUST_PATH}")
     metadata: Final = template.replace(IN_TREE_RUST_PATH, "litellm/rust/")
     (destination / "pyproject.toml").write_text(metadata)
-    if version is None:
-        runtime: Final = destination / "litellm_runtime"
-        runtime.mkdir()
-        shutil.copy2(package_dir / "litellm_runtime/__init__.py", runtime)
-        return
     for name in PROXY_SOURCES if package == "litellm-proxy" else ():
         (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, destination / name)
@@ -115,16 +106,16 @@ def stage_core_distribution(source: Path, destination: Path, *, package: str = "
 
 
 def build_core_distribution(output: Path, *, sdist_only: bool = False, package: str = "litellm-core") -> None:
-    output_path: Final = output.resolve()
+    command: Final = ["uv", "build", "--python", sys.executable, "--out-dir", str(output.resolve())] + (
+        ["--sdist"] if sdist_only else []
+    )
+    if package == "litellm-runtime":
+        subprocess.run(command, cwd=ROOT / "litellm/packaging/litellm-runtime", check=True)
+        return
     with tempfile.TemporaryDirectory(prefix="litellm-core-") as temporary:
         stage: Final = Path(temporary)
         stage_core_distribution(ROOT, stage, package=package)
-        subprocess.run(
-            ["uv", "build", "--python", sys.executable, "--out-dir", str(output_path)]
-            + (["--sdist"] if sdist_only else []),
-            cwd=stage,
-            check=True,
-        )
+        subprocess.run(command, cwd=stage, check=True)
 
 
 def main() -> None:

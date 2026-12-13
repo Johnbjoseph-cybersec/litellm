@@ -33,7 +33,6 @@ main: Final = BUILD.main
 @pytest.mark.parametrize(
     ("package_cli_args", "package"),
     [
-        (("--package", "litellm-runtime"), "litellm-runtime"),
         (("--package", "litellm-proxy"), "litellm-proxy"),
         ((), "litellm-core"),
     ],
@@ -322,6 +321,22 @@ def test_staging_rejects_missing_release_version(tmp_path: Path) -> None:
     with pytest.raises(subprocess.CalledProcessError):
         stage_core_distribution(tmp_path, tmp_path / "stage")
     assert not (tmp_path / "stage").exists()
+
+
+def test_runtime_source_build_preserves_locked_workspace(tmp_path: Path) -> None:
+    BUILD.build_core_distribution(tmp_path, sdist_only=True, package="litellm-runtime")
+    (sdist,) = tmp_path.glob("litellm_runtime-*.tar.gz")
+    with tarfile.open(sdist) as archive:
+        archive.extractall(tmp_path, filter="data")
+    source: Final = tmp_path / sdist.name.removesuffix(".tar.gz")
+    for name in ("LICENSE", "model_prices_and_context_window.json", "litellm/rust/Cargo.lock"):
+        assert (source / name).read_bytes() == (ROOT / name).read_bytes()
+    subprocess.run(
+        ["cargo", "metadata", "--locked", "--format-version", "1"],
+        cwd=source / "litellm/rust",
+        stdout=subprocess.DEVNULL,
+        check=True,
+    )
 
 
 def test_runtime_installs_without_sdk_and_embeds_current_catalog(tmp_path: Path) -> None:
